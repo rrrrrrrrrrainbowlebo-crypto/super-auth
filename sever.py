@@ -23,7 +23,6 @@ def init_db():
         )
     ''')
     
-    # licenses.txt 파일이 있으면 DB에 자동으로 밀어넣기
     if os.path.exists("licenses.txt"):
         with open("licenses.txt", "r", encoding="utf-8") as f:
             for line in f:
@@ -36,6 +35,9 @@ def init_db():
                         
     conn.commit()
     conn.close()
+
+# gunicorn이 임포트할 때 DB 초기화 실행
+init_db()
 
 @app.route('/verify', methods=['POST'])
 def verify():
@@ -122,5 +124,4 @@ def ws_operator(ws):
         if ws in operators: operators.remove(ws)
 
 if __name__ == '__main__':
-    init_db()
     app.run(host='0.0.0.0', port=5000)
