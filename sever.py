@@ -19,9 +19,15 @@ def init_db():
         CREATE TABLE IF NOT EXISTS licenses (
             key TEXT PRIMARY KEY,
             hwid TEXT,
+            lang TEXT DEFAULT 'ko',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+    
+    try:
+        conn.execute("ALTER TABLE licenses ADD COLUMN lang TEXT DEFAULT 'ko'")
+    except sqlite3.OperationalError:
+        pass
     
     if os.path.exists("licenses.txt"):
         with open("licenses.txt", "r", encoding="utf-8") as f:
@@ -36,7 +42,6 @@ def init_db():
     conn.commit()
     conn.close()
 
-# gunicorn이 임포트할 때 DB 초기화 실행
 init_db()
 
 @app.route('/verify', methods=['POST'])
@@ -48,20 +53,23 @@ def verify():
     hwid = data['hwid'].strip()
     conn = sqlite3.connect(DB_FILE)
     cur = conn.cursor()
-    cur.execute("SELECT hwid FROM licenses WHERE key = ?", (key,))
+    cur.execute("SELECT hwid, lang FROM licenses WHERE key = ?", (key,))
     row = cur.fetchone()
     if not row:
         conn.close()
         return jsonify({"valid": False, "msg": "Invalid Key"}), 401
+    
     saved_hwid = row[0]
+    lang = row[1] if row[1] else 'ko'
+    
     if saved_hwid is None or saved_hwid == "":
         cur.execute("UPDATE licenses SET hwid = ? WHERE key = ?", (hwid, key))
         conn.commit()
         conn.close()
-        return jsonify({"valid": True, "msg": "Registered"}), 200
+        return jsonify({"valid": True, "msg": "Registered", "lang": lang}), 200
     elif saved_hwid == hwid:
         conn.close()
-        return jsonify({"valid": True, "msg": "OK"}), 200
+        return jsonify({"valid": True, "msg": "OK", "lang": lang}), 200
     else:
         conn.close()
         return jsonify({"valid": False, "msg": "HWID Mismatch"}), 403
@@ -70,22 +78,29 @@ def verify():
 def admin():
     if request.method == 'POST':
         pw = request.form.get('pw')
+        lang = request.form.get('lang', 'ko')
         if pw == ADMIN_PASS:
             new_key = f"SUPR-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
             conn = sqlite3.connect(DB_FILE)
             try:
-                conn.execute("INSERT INTO licenses (key) VALUES (?)", (new_key,))
+                conn.execute("INSERT INTO licenses (key, lang) VALUES (?, ?)", (new_key, lang))
                 conn.commit()
-                return f"<h1>생성됨: {new_key}</h1><a href='/admin'>뒤로</a>"
+                return f"<h1>생성됨: {new_key} (언어: {lang})</h1><a href='/admin'>뒤로</a>"
             except sqlite3.IntegrityError:
                 return "<h1>키 중복!</h1><a href='/admin'>뒤로</a>"
             finally:
                 conn.close()
         else:
             return "<h1>비번 틀림</h1><a href='/admin'>뒤로</a>"
+            
     return '''
     <form method="POST">
-        관리자 비번: <input type="password" name="pw">
+        관리자 비번: <input type="password" name="pw"><br><br>
+        언어 선택: 
+        <select name="lang">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+        </select><br><br>
         <button type="submit">키 생성</button>
     </form>
     '''
