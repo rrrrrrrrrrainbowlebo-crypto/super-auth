@@ -22,6 +22,18 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+    
+    # licenses.txt 파일이 있으면 DB에 자동으로 밀어넣기
+    if os.path.exists("licenses.txt"):
+        with open("licenses.txt", "r", encoding="utf-8") as f:
+            for line in f:
+                key = line.strip()
+                if key:
+                    try:
+                        conn.execute("INSERT OR IGNORE INTO licenses (key) VALUES (?)", (key,))
+                    except:
+                        pass
+                        
     conn.commit()
     conn.close()
 
